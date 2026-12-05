@@ -1,10 +1,10 @@
-fastapi==0.163.2
-uvicorn[standard]==0.54.0
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
 gunicorn==23.0.0
 sqlalchemy==2.0.58
 alembic==1.20.1
 psycopg2-binary==2.9.13
-httpx==0.28.1
+httpx==0.29.0
 python-dotenv==1.2.4
 pydantic-settings==2.16.3
 openai==2.54.0
@@ -12,4 +12,4 @@ shapely==2.2.0
 slowapi==0.1.10
 apscheduler==3.11.3
 boto3>=1.44.9,<2.0.0
-sentry-sdk[fastapi]==2.75.0
+sentry-sdk[fastapi]==2.77.0
