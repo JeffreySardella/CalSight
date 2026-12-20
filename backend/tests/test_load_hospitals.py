@@ -1,7 +1,7 @@
 """Tests for the hospital locations ETL.
 
 Tests the facility type filtering and safe type conversions, plus the
-zero-row guard on run(): an empty/malformed CKAN response must fail the
+zero-row guard on run(): an empty CSV must fail the
 job instead of recording a silent zero-row "success".
 """
 
@@ -11,28 +11,30 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
+from etl._utils import CKAN_RESOURCE_SHOW_URL
 from etl.load_hospitals import HOSPITAL_TYPES, _safe_float, _safe_int
 
 
-def _ckan_response(records: list[dict], total: int | None = None) -> httpx.Response:
+def _fake_get(records: list[dict]):
+    """resource_show JSON first, then the CSV file it points at."""
+    import csv
+    import io
     import json
 
-    body = {"result": {"total": total if total is not None else len(records), "records": records}}
-    return httpx.Response(
-        status_code=200,
-        content=json.dumps(body).encode(),
-        request=httpx.Request("GET", "https://data.ca.gov"),
-    )
+    def get(url, **kw):
+        req = httpx.Request("GET", url)
+        if url == CKAN_RESOURCE_SHOW_URL:
+            body = {"result": {"url": "https://example.test/facilities.csv"}}
+            return httpx.Response(200, content=json.dumps(body).encode(), request=req)
+        buf = io.StringIO()
+        cols = sorted({k for r in records for k in r}) or ["FACID"]
+        w = csv.DictWriter(buf, fieldnames=cols)
+        w.writeheader()
+        for r in records:
+            w.writerow({k: ("" if v is None else v) for k, v in r.items()})
+        return httpx.Response(200, content=("\ufeff" + buf.getvalue()).encode(), request=req)
 
-
-def _empty_response() -> httpx.Response:
-    # A well-formed 200 with a genuinely empty CKAN result — the case that
-    # used to silently record "0 hospitals upserted" as a success.
-    return httpx.Response(
-        status_code=200,
-        content=b'{"result": {"total": 0, "records": []}}',
-        request=httpx.Request("GET", "https://data.ca.gov"),
-    )
+    return get
 
 
 def _patch_etl_run_tracking(monkeypatch):
@@ -57,7 +59,7 @@ class TestRunZeroRowGuard:
         _patch_etl_run_tracking(monkeypatch)
         monkeypatch.setattr(mod, "SessionLocal", lambda: self._db())
         monkeypatch.setattr(
-            mod, "get_with_retry", lambda *a, **k: _empty_response()
+            mod, "get_with_retry", _fake_get([])
         )
 
         with pytest.raises(RuntimeError, match="hospitals.*0 hospital records"):
@@ -85,7 +87,7 @@ class TestRunZeroRowGuard:
             "TRAUMA_PED_CTR": None,
         }
         monkeypatch.setattr(
-            mod, "get_with_retry", lambda *a, **k: _ckan_response([record])
+            mod, "get_with_retry", _fake_get([record])
         )
 
         mod.run()  # must not raise
