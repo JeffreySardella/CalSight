@@ -13,13 +13,15 @@ Usage:
     python -m etl.load_hospitals
 """
 
+import csv
+import io
 import logging
 
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.database import EtlSessionLocal as SessionLocal  # write/DDL role
 from app.models import County, Hospital
-from etl._utils import get_with_retry, require_rows, track_etl_run
+from etl._utils import CKAN_RESOURCE_SHOW_URL, get_with_retry, require_rows, track_etl_run
 from etl._utils import safe_float as _safe_float, safe_int as _safe_int
 
 logging.basicConfig(
@@ -29,7 +31,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-CKAN_BASE_URL = "https://data.ca.gov/api/3/action/datastore_search"
 RESOURCE_ID = "3d2503d7-56ad-4f38-8435-3d86d27b7407"
 PAGE_SIZE = 5000
 
@@ -53,60 +54,48 @@ def run():
             name_to_code[name.upper()] = code
         logger.info("Loaded %d counties", len(name_to_code))
 
+        # The resource went CSV-only on 2026-09-30 (datastore_active=false),
+        # so datastore_search 404s. Resolve the file URL via resource_show
+        # (it moves between hosts) and read the CSV directly.
+        meta = get_with_retry(CKAN_RESOURCE_SHOW_URL, params={"id": RESOURCE_ID}, timeout=60)
+        csv_url = meta.json()["result"]["url"]
+        resp = get_with_retry(csv_url, timeout=180, follow_redirects=True)
+        records = list(csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig"))))
+        logger.info("Fetched %d facility records", len(records))
+
         all_rows = []
-        offset = 0
+        for rec in records:
+            fac_type = str(rec.get("FAC_FDR", "")).strip().upper()
+            if fac_type not in HOSPITAL_TYPES:
+                continue
 
-        while True:
-            params = {
-                "resource_id": RESOURCE_ID,
-                "limit": PAGE_SIZE,
-                "offset": offset,
-            }
-            resp = get_with_retry(CKAN_BASE_URL, params=params, timeout=60)
+            status = str(rec.get("FAC_STATUS_TYPE_CODE", "")).strip().upper()
+            county_name = str(rec.get("COUNTY_NAME", "")).strip().upper()
+            county_code = name_to_code.get(county_name)
+            if county_code is None:
+                continue
 
-            data = resp.json()
-            result = data["result"]
-            total = result["total"]
-            records = result["records"]
+            facility_id = str(rec.get("FACID", "")).strip()
+            if not facility_id:
+                continue
 
-            for rec in records:
-                fac_type = str(rec.get("FAC_FDR", "")).strip().upper()
-                if fac_type not in HOSPITAL_TYPES:
-                    continue
+            trauma = rec.get("TRAUMA_CTR")
+            trauma_ped = rec.get("TRAUMA_PED_CTR")
 
-                status = str(rec.get("FAC_STATUS_TYPE_CODE", "")).strip().upper()
-                county_name = str(rec.get("COUNTY_NAME", "")).strip().upper()
-                county_code = name_to_code.get(county_name)
-                if county_code is None:
-                    continue
-
-                facility_id = str(rec.get("FACID", "")).strip()
-                if not facility_id:
-                    continue
-
-                trauma = rec.get("TRAUMA_CTR")
-                trauma_ped = rec.get("TRAUMA_PED_CTR")
-
-                all_rows.append({
-                    "facility_id": facility_id,
-                    "facility_name": str(rec.get("FACNAME", "")).strip()[:200],
-                    "facility_type": fac_type[:100],
-                    "county_code": county_code,
-                    "city": str(rec.get("CITY", "")).strip()[:100] or None,
-                    "address": str(rec.get("ADDRESS", "")).strip()[:200] or None,
-                    "latitude": _safe_float(rec.get("LATITUDE")),
-                    "longitude": _safe_float(rec.get("LONGITUDE")),
-                    "bed_capacity": _safe_int(rec.get("CAPACITY")),
-                    "trauma_center": str(trauma).strip()[:50] if trauma else None,
-                    "trauma_pediatric": str(trauma_ped).strip()[:50] if trauma_ped else None,
-                    "status": status[:20],
-                })
-
-            offset += len(records)
-            logger.info("Fetched %d/%d records (%d hospitals so far)", offset, total, len(all_rows))
-
-            if offset >= total or len(records) == 0:
-                break
+            all_rows.append({
+                "facility_id": facility_id,
+                "facility_name": str(rec.get("FACNAME", "")).strip()[:200],
+                "facility_type": fac_type[:100],
+                "county_code": county_code,
+                "city": str(rec.get("CITY", "")).strip()[:100] or None,
+                "address": str(rec.get("ADDRESS", "")).strip()[:200] or None,
+                "latitude": _safe_float(rec.get("LATITUDE")),
+                "longitude": _safe_float(rec.get("LONGITUDE")),
+                "bed_capacity": _safe_int(rec.get("CAPACITY")),
+                "trauma_center": str(trauma).strip()[:50] if trauma else None,
+                "trauma_pediatric": str(trauma_ped).strip()[:50] if trauma_ped else None,
+                "status": status[:20],
+            })
 
         logger.info("Total hospitals: %d", len(all_rows))
         require_rows(all_rows, "hospitals", "hospital records")
