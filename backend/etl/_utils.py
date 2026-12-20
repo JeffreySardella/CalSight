@@ -31,7 +31,9 @@ Example:
 
 from __future__ import annotations
 
+import csv
 import functools
+import io
 import logging
 import os
 import time
@@ -473,6 +475,19 @@ def track_etl_run(source: str) -> Callable[[F], F]:
 # ---------------------------------------------------------------------------
 
 CKAN_RESOURCE_SHOW_URL = "https://data.ca.gov/api/3/action/resource_show"
+
+
+def fetch_resource_csv(resource_id: str, *, timeout: float = 300.0) -> list[dict]:
+    """All rows of a data.ca.gov resource, read from its file URL.
+
+    Several resources went CSV-only in late 2026 (datastore_active=false),
+    so datastore_search / datastore_search_sql return 404 / 409. The file
+    URL moves between hosts, so it is resolved via resource_show each run.
+    """
+    meta = get_with_retry(CKAN_RESOURCE_SHOW_URL, params={"id": resource_id}, timeout=60)
+    url = meta.json()["result"]["url"]
+    resp = get_with_retry(url, timeout=timeout, follow_redirects=True)
+    return list(csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig"))))
 
 
 @dataclass

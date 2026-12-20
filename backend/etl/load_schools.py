@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.database import EtlSessionLocal as SessionLocal  # write/DDL role
 from app.models import County, SchoolLocation
-from etl._utils import get_with_retry, require_rows, track_etl_run
+from etl._utils import fetch_resource_csv, require_rows, track_etl_run
 from etl._utils import safe_float as _safe_float
 
 logging.basicConfig(
@@ -28,9 +28,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-CKAN_BASE_URL = "https://data.ca.gov/api/3/action/datastore_search"
 RESOURCE_ID = "23740f30-e860-4ada-a7cb-8de6d21e2c78"
-PAGE_SIZE = 5000
 
 
 @track_etl_run("schools")
@@ -43,52 +41,34 @@ def run():
         name_to_code = {name: code for name, code in counties}
         logger.info("Loaded %d counties", len(name_to_code))
 
+        records = fetch_resource_csv(RESOURCE_ID)
+        logger.info("Fetched %d school records", len(records))
+
         all_rows = []
-        offset = 0
+        for rec in records:
+            status = str(rec.get("Status", "")).strip()
+            if status != "Active":
+                continue
 
-        while True:
-            params = {
-                "resource_id": RESOURCE_ID,
-                "limit": PAGE_SIZE,
-                "offset": offset,
-            }
-            resp = get_with_retry(CKAN_BASE_URL, params=params, timeout=60)
+            county_name = str(rec.get("County Name", "")).strip()
+            county_code = name_to_code.get(county_name)
+            if county_code is None:
+                continue
 
-            data = resp.json()
-            result = data["result"]
-            total = result["total"]
-            records = result["records"]
+            cds_code = str(rec.get("CDS Code", "")).strip()
+            if not cds_code:
+                continue
 
-            for rec in records:
-                status = str(rec.get("Status", "")).strip()
-                if status != "Active":
-                    continue
-
-                county_name = str(rec.get("County Name", "")).strip()
-                county_code = name_to_code.get(county_name)
-                if county_code is None:
-                    continue
-
-                cds_code = str(rec.get("CDS Code", "")).strip()
-                if not cds_code:
-                    continue
-
-                all_rows.append({
-                    "cds_code": cds_code,
-                    "school_name": str(rec.get("School Name", "")).strip()[:200],
-                    "county_code": county_code,
-                    "city": str(rec.get("City", "")).strip()[:100] or None,
-                    "latitude": _safe_float(rec.get("Latitude")),
-                    "longitude": _safe_float(rec.get("Longitude")),
-                    "school_type": str(rec.get("School Type", "")).strip()[:50] or None,
-                    "status": status,
-                })
-
-            offset += len(records)
-            logger.info("Fetched %d/%d records (%d active so far)", offset, total, len(all_rows))
-
-            if offset >= total or len(records) == 0:
-                break
+            all_rows.append({
+                "cds_code": cds_code,
+                "school_name": str(rec.get("School Name", "")).strip()[:200],
+                "county_code": county_code,
+                "city": str(rec.get("City", "")).strip()[:100] or None,
+                "latitude": _safe_float(rec.get("Latitude")),
+                "longitude": _safe_float(rec.get("Longitude")),
+                "school_type": str(rec.get("School Type", "")).strip()[:50] or None,
+                "status": status,
+            })
 
         logger.info("Total active schools: %d", len(all_rows))
         require_rows(all_rows, "schools", "active school records")
