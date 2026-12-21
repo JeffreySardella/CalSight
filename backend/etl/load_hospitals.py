@@ -13,15 +13,13 @@ Usage:
     python -m etl.load_hospitals
 """
 
-import csv
-import io
 import logging
 
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.database import EtlSessionLocal as SessionLocal  # write/DDL role
 from app.models import County, Hospital
-from etl._utils import CKAN_RESOURCE_SHOW_URL, get_with_retry, require_rows, track_etl_run
+from etl._utils import fetch_resource_csv, require_rows, track_etl_run
 from etl._utils import safe_float as _safe_float, safe_int as _safe_int
 
 logging.basicConfig(
@@ -54,13 +52,7 @@ def run():
             name_to_code[name.upper()] = code
         logger.info("Loaded %d counties", len(name_to_code))
 
-        # The resource went CSV-only on 2026-09-30 (datastore_active=false),
-        # so datastore_search 404s. Resolve the file URL via resource_show
-        # (it moves between hosts) and read the CSV directly.
-        meta = get_with_retry(CKAN_RESOURCE_SHOW_URL, params={"id": RESOURCE_ID}, timeout=60)
-        csv_url = meta.json()["result"]["url"]
-        resp = get_with_retry(csv_url, timeout=180, follow_redirects=True)
-        records = list(csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig"))))
+        records = fetch_resource_csv(RESOURCE_ID)
         logger.info("Fetched %d facility records", len(records))
 
         all_rows = []

@@ -8,33 +8,9 @@ job instead of recording a silent zero-row "success".
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import httpx
 import pytest
 
-from etl._utils import CKAN_RESOURCE_SHOW_URL
 from etl.load_hospitals import HOSPITAL_TYPES, _safe_float, _safe_int
-
-
-def _fake_get(records: list[dict]):
-    """resource_show JSON first, then the CSV file it points at."""
-    import csv
-    import io
-    import json
-
-    def get(url, **kw):
-        req = httpx.Request("GET", url)
-        if url == CKAN_RESOURCE_SHOW_URL:
-            body = {"result": {"url": "https://example.test/facilities.csv"}}
-            return httpx.Response(200, content=json.dumps(body).encode(), request=req)
-        buf = io.StringIO()
-        cols = sorted({k for r in records for k in r}) or ["FACID"]
-        w = csv.DictWriter(buf, fieldnames=cols)
-        w.writeheader()
-        for r in records:
-            w.writerow({k: ("" if v is None else v) for k, v in r.items()})
-        return httpx.Response(200, content=("\ufeff" + buf.getvalue()).encode(), request=req)
-
-    return get
 
 
 def _patch_etl_run_tracking(monkeypatch):
@@ -59,7 +35,7 @@ class TestRunZeroRowGuard:
         _patch_etl_run_tracking(monkeypatch)
         monkeypatch.setattr(mod, "SessionLocal", lambda: self._db())
         monkeypatch.setattr(
-            mod, "get_with_retry", _fake_get([])
+            mod, "fetch_resource_csv", lambda rid: []
         )
 
         with pytest.raises(RuntimeError, match="hospitals.*0 hospital records"):
@@ -87,7 +63,7 @@ class TestRunZeroRowGuard:
             "TRAUMA_PED_CTR": None,
         }
         monkeypatch.setattr(
-            mod, "get_with_retry", _fake_get([record])
+            mod, "fetch_resource_csv", lambda rid: [record]
         )
 
         mod.run()  # must not raise
