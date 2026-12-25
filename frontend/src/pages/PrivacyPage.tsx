@@ -6,15 +6,16 @@ export default function PrivacyPage() {
       <h1 className="font-headline text-3xl font-extrabold tracking-tighter text-on-surface mb-2">
         Privacy Policy
       </h1>
-      <p className="text-xs text-on-surface-variant mb-8">Last updated: September 12, 2026</p>
+      <p className="text-xs text-on-surface-variant mb-8">Last updated: December 25, 2026</p>
 
       <div className="space-y-8 text-on-surface-variant text-sm leading-relaxed">
         <section>
           <h2 className="font-headline text-lg font-bold text-on-surface mb-2">Overview</h2>
           <p>
             CalSight is a free, open-source civic data tool. We do not require accounts,
-            logins, or passwords. We do not use cookies, tracking pixels, or third-party
-            analytics. We do not sell, share, or monetize any data. This policy explains
+            logins, or passwords. We do not use cookies or tracking pixels. We count visits with
+            Cloudflare Web Analytics, which does not use cookies or identify individual visitors.
+            We do not sell or monetize any data. This policy explains
             what happens technically when you use the site.
           </p>
         </section>
@@ -26,8 +27,7 @@ export default function PrivacyPage() {
             <a href="https://www.cloudflare.com/privacypolicy/" className="text-primary underline" target="_blank" rel="noopener noreferrer">Cloudflare Pages</a>.
             When you visit the site, Cloudflare processes your request and may log your IP address,
             browser type, and request URL as part of their standard infrastructure (DDoS protection,
-            CDN caching). We do not add any analytics or tracking on top of Cloudflare&apos;s defaults.
-            We do not have access to individual visitor IP logs.
+            CDN caching). We do not have access to individual visitor IP logs.
           </p>
         </section>
 
@@ -133,6 +133,13 @@ export default function PrivacyPage() {
               <a href="https://www.esri.com/en-us/privacy/overview" className="text-primary underline" target="_blank" rel="noopener noreferrer">Esri Privacy</a>,{" "}
               <a href="https://osmfoundation.org/wiki/Privacy_Policy" className="text-primary underline" target="_blank" rel="noopener noreferrer">OSM Privacy Policy</a>,{" "}
               <a href="https://carto.com/privacy/" className="text-primary underline" target="_blank" rel="noopener noreferrer">CARTO Privacy Policy</a>
+            </li>
+            <li>
+              <strong>Cloudflare Web Analytics</strong> — Loads a small script (static.cloudflareinsights.com)
+              that reports page views, the referring site, browser and device type, country, and page load
+              speed. We only see totals. Cloudflare states it does not use cookies or local storage for this,
+              and does not fingerprint visitors.{" "}
+              <a href="https://www.cloudflare.com/web-analytics/" className="text-primary underline" target="_blank" rel="noopener noreferrer">About Web Analytics</a>
             </li>
             <li>
               <strong>Google Fonts</strong> — Serves the Libre Baskerville typeface and Material Symbols

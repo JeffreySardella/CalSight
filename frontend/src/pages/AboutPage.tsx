@@ -466,7 +466,7 @@ export default function AboutPage() {
           PRIVACY
         </span>
         <p className="text-on-surface-variant leading-relaxed text-sm">
-          CalSight does not use cookies, tracking pixels, or third-party analytics. No personal data is collected or stored.
+          CalSight does not use cookies or tracking pixels. Visits are counted with Cloudflare Web Analytics, which does not identify individual visitors.
           For full details including our Ask AI data handling practices, see our{" "}
           <a href="/privacy" className="underline decoration-on-surface-variant/30 hover:text-on-surface transition-colors font-semibold">Privacy Policy</a>.
         </p>
