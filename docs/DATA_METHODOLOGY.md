@@ -396,7 +396,7 @@ The map deliberately does **not** cover: CAZ338-339 (Kern's Mojave Desert) and e
 
 | Attribute | Value |
 |---|---|
-| **Official Name** | EMFAC2025 v2.1.1 Web Platform, Emissions Inventory |
+| **Official Name** | EMFAC2025 v2.2.0 Web Platform, Emissions Inventory |
 | **Source Agency** | California Air Resources Board (CARB) |
 | **Legal Authority** | California Public Records Act |
 | **URL** | https://emfac.arb.ca.gov/emissions-inventory/ |
