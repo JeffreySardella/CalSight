@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import re
 import sys
 
 from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
@@ -230,6 +231,17 @@ def _alert_stale_sources(registry, pipeline_name: str) -> None:
         logger.warning("Stale-source sweep failed (non-fatal): %s", exc)
 
 
+def _error_excerpt(message: str | None, limit: int = 400) -> str:
+    """The END of a job's error, which is where Python puts the exception.
+
+    The start is only the exit code and startup log lines. Keys are masked
+    because some loaders (Census) carry theirs in the URL httpx quotes; mask
+    before cutting, so a cut cannot strip the ``key=`` that marks a secret.
+    """
+    text = re.sub(r"(?i)((?:key|token)=)[^&\s'\"]+", r"\1***", message or "unknown").strip()
+    return text if len(text) <= limit else "..." + text[-limit:]
+
+
 def run_daily_pipeline():
     """Execute the standard daily ETL pipeline."""
     logger.info("=" * 60)
@@ -259,7 +271,7 @@ def run_daily_pipeline():
     if failed > 0:
         failed_names = [r.source for r in results if r.status == "error"]
         error_details = "\n".join(
-            f"  - {r.source}: {(r.error_message or 'unknown')[:200]}"
+            f"  - {r.source}: {_error_excerpt(r.error_message)}"
             for r in results if r.status == "error"
         )
         send_alert(

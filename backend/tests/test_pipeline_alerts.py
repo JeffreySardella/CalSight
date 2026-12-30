@@ -294,3 +294,17 @@ class TestWeeklyPipelineValidationAlerts:
         pipeline.run_weekly_pipeline()
 
         assert _levels(alerts) == [AlertLevel.INFO]
+
+
+def test_error_excerpt_keeps_the_exception_and_masks_keys():
+    from etl.pipeline import _error_excerpt
+
+    msg = "Non-zero exit code 1\n" + "startup noise\n" * 100 + (
+        "HTTPStatusError: 404 for url 'https://api.census.gov/x?a=1&key=s3cret'"
+    )
+    out = _error_excerpt(msg)
+    assert "HTTPStatusError: 404" in out
+    assert "s3cret" not in out
+    # A key longer than the excerpt must not survive losing its "key=" prefix.
+    assert "z" * 20 not in _error_excerpt("url?key=" + "z" * 1000)
+    assert _error_excerpt(None) == "unknown"

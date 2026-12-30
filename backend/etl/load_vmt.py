@@ -5,10 +5,10 @@ the standard road-safety rate, because it counts how much driving actually
 happened rather than how many people live there (per-100k) or how much
 pavement exists (per-100-road-miles).
 
-Source: CARB EMFAC2025 v2.1.1 Web Platform, Emissions Inventory tool
+Source: CARB EMFAC2025 v2.2.0 Web Platform, Emissions Inventory tool
 (https://emfac.arb.ca.gov/emissions-inventory/). There is no documented REST
 API. The tool's Vue front end POSTs a JSON form to
-https://emfac.arb.ca.gov/handler/request_emfac.php and gets JSON back; that
+https://emfac.arb.ca.gov/api/reports/emissions/ and gets JSON back; that
 is what we call here. Treat it like a pinned scraper, not an API contract:
 CARB ships a new EMFAC major version every 1-4 years and the version strings
 below (and possibly a form field or two) need a manual bump when they do.
@@ -53,11 +53,11 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-URL = "https://emfac.arb.ca.gov/handler/request_emfac.php"
+URL = "https://emfac.arb.ca.gov/api/reports/emissions/"
 
 # Recorded in the `source` column so a row always says which model produced
 # it, and so CARB's attribution ask is satisfied.
-SOURCE = "EMFAC2025 v2.1.1"
+SOURCE = "EMFAC2025 v2.2.0"
 
 # Shape-only; the value is never validated server-side.
 DUMMY_HASH = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
@@ -134,7 +134,7 @@ def build_payload(year: int) -> dict:
         "output": "Emissions",
         "regionType": "County",
         "modelVersion": "emfac2025",
-        "modelVersionNumber": {"label": "v2.1.1", "value": "emfac2025_webdb_v2_1_1"},
+        "modelVersionNumber": {"label": "v2.2.0", "value": "emfac2025_webdb_v2_2_0"},
         "region": region,
         "calendarYears": [year],
         "season": "Annual",
@@ -171,8 +171,8 @@ def build_payload(year: int) -> dict:
         "calendarYearMode": "Select",
         "calendarYearStartSelected": 2000,
         "calendarYearEndSelected": 2050,
-        "modelVersionNumberLabel": "v2.1.1",
-        "modelVersionNumberValue": "emfac2025_webdb_v2_1_1",
+        "modelVersionNumberLabel": "v2.2.0",
+        "modelVersionNumberValue": "emfac2025_webdb_v2_2_0",
         "vehicleCategoryAll": True,
         "modelYearAll": True,
         "speedAll": True,
